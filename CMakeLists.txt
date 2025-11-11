@@ -6,8 +6,10 @@
 cmake_minimum_required(VERSION 3.0.0)
 project(quickflux VERSION 1.1.3)
 
-option(quickflux_INSTALL "Enable the installation of targets." ON)
+set(CMAKE_AUTOMOC TRUE)
 
+option(quickflux_INSTALL "Enable the installation of targets." ON)
+option(BUILD_QML_MODULE "Build QML module" OFF)
 if(MSVC)
   set_property (GLOBAL PROPERTY USE_FOLDERS ON)
 endif()
@@ -97,6 +99,10 @@ add_library(quickflux STATIC
   )
 add_library(QuickFlux::quickflux ALIAS quickflux)
 
+target_compile_definitions(quickflux PUBLIC
+    QUICK_FLUX_DISABLE_AUTO_QML_REGISTER
+)
+
 target_link_libraries(quickflux
   PUBLIC
   Qt5::Qml
@@ -167,5 +173,24 @@ if(quickflux_INSTALL)
       ${CMAKE_BINARY_DIR}/cmake/QuickFluxVersion.cmake
       DESTINATION ${CONFIG_PACKAGE_LOCATION}
   )
+
+  if(BUILD_QML_MODULE)
+    # Qt5's cmake does not export QT_IMPORTS_DIR, lets query qmake on our own for now
+    get_target_property(QMAKE_EXECUTABLE Qt5::qmake LOCATION)
+    function(QUERY_QMAKE VAR RESULT)
+      execute_process(
+        COMMAND ${QMAKE_EXECUTABLE} -query "${VAR}"
+        RESULT_VARIABLE return_code
+        OUTPUT_VARIABLE output
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+      )
+      if(NOT return_code)
+        file(TO_CMAKE_PATH "${output}" output)
+        set(${RESULT} ${output} PARENT_SCOPE)
+      endif(NOT return_code)
+    endfunction(QUERY_QMAKE)
+
+    add_subdirectory(qml)
+  endif()
 
 endif()
